@@ -33,7 +33,7 @@ base_setup() {
 
 setup_test_log_file() {
   if [ -n "$TEST_LOG_FILE" ]; then
-    if ! error=$(touch "$TEST_LOG_FILE.tmp" 2>&1); then
+    if ! error=$(touch "$TEST_LOG_FILE.$test_id" 2>&1); then
       log 2 "error creating log file: $error"
       exit 1
     fi
@@ -41,7 +41,7 @@ setup_test_log_file() {
   fi
 }
 
-remove_test_log_file_if_desired() {
+remove_test_file_folder_if_desired() {
   if [ "$REMOVE_TEST_FILE_FOLDER" == "true" ]; then
     log 6 "removing test file folder"
     if ! error=$(rm -rf "${TEST_FILE_FOLDER:?}" 2>&1); then
@@ -203,22 +203,6 @@ check_universal_vars() {
   export TEST_FILE_FOLDER
 }
 
-delete_command_log() {
-  if [ -e "$COMMAND_LOG" ]; then
-    if ! error=$(rm "$COMMAND_LOG"); then
-      log 2 "error removing command log: $error"
-      return 1
-    fi
-  fi
-}
-
-init_command_log() {
-  if ! delete_command_log; then
-    exit 1
-  fi
-  echo "******** $(date +"%Y-%m-%d %H:%M:%S") $BATS_TEST_NAME COMMANDS ********" >> "$COMMAND_LOG"
-}
-
 check_versity_vars() {
   if [ -z "$LOCAL_FOLDER" ]; then
     log 1 "LOCAL_FOLDER missing"
@@ -258,7 +242,7 @@ check_versity_vars() {
     export AWS_ACCESS_KEY_ID_TWO AWS_SECRET_ACCESS_KEY_TWO
   fi
 
-  if [[ -r $GOCOVERDIR ]]; then
+  if [[ -n $GOCOVERDIR ]]; then
     export GOCOVERDIR=$GOCOVERDIR
   fi
 
@@ -330,9 +314,28 @@ check_user_vars() {
   exit 1
 }
 
+delete_command_log() {
+  if [ -e "$COMMAND_LOG" ]; then
+    if ! error=$(rm "$COMMAND_LOG"); then
+      log 2 "error removing command log: $error"
+      return 1
+    fi
+  fi
+}
+
+init_command_log() {
+  if ! delete_command_log; then
+    exit 1
+  fi
+  if ! echo "******** $(date +"%Y-%m-%d %H:%M:%S") $BATS_TEST_NAME COMMANDS ********" >> "$COMMAND_LOG"; then
+    echo "fatal error:  unable to write to file '$COMMAND_LOG'"
+    exit 1
+  fi
+}
+
 log_cleanup() {
-  if [ -e "$TEST_LOG_FILE.tmp" ]; then
-    if ! error=$(cat "$TEST_LOG_FILE.tmp" >> "$TEST_LOG_FILE" 2>&1); then
+  if [ -e "$TEST_LOG_FILE.$test_id" ]; then
+    if ! error=$(cat "$TEST_LOG_FILE.$test_id" >> "$TEST_LOG_FILE" 2>&1); then
       log 3 "error appending temp log to main log: $error"
     fi
     if ! delete_temp_log_if_exists; then
@@ -342,8 +345,8 @@ log_cleanup() {
 }
 
 delete_temp_log_if_exists() {
-  if [ -e "$TEST_LOG_FILE.tmp" ]; then
-    if ! error=$(rm "$TEST_LOG_FILE.tmp" 2>&1); then
+  if [ -e "$TEST_LOG_FILE.$test_id" ]; then
+    if ! error=$(rm "$TEST_LOG_FILE.$test_id" 2>&1); then
       log 2 "error deleting temp log: $error"
       return 1
     fi

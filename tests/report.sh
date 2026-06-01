@@ -190,13 +190,41 @@ get_openssl_method_route_queries() {
   return 0
 }
 
+with_coverage_lock() {
+  local lock_dir="${COVERAGE_LOG}.lock"
+  local waited=0
+  log 6 "with_coverage_lock"
+
+  while ! mkdir "$lock_dir" 2>/dev/null; do
+    sleep 0.05
+    waited=$((waited + 1))
+    if [ "$waited" -gt 200 ]; then
+      log 2 "timed out waiting for coverage log lock"
+      return 1
+    fi
+  done
+
+  # always release
+  trap 'rmdir "$lock_dir" 2>/dev/null' RETURN
+
+  "$@"
+}
+
 write_to_coverage_log() {
   if ! check_param_count_v2 "string" 1 $#; then
     return 1
   fi
+  local response
+
+  log 5 "coverage log: $COVERAGE_LOG"
+  log 5 "begin write"
   echo "$1" >> "$COVERAGE_LOG"
+  log 5 "after echo"
   sort "$COVERAGE_LOG" | uniq > "${COVERAGE_LOG}.tmp"
-  mv "${COVERAGE_LOG}.tmp" "$COVERAGE_LOG"
+  log 5 "after sort"
+  log 5 "after removal"
+  #mv "${COVERAGE_LOG}.tmp" "$COVERAGE_LOG"
+  log 5 "end write"
 }
 
 record_openssl_command() {
@@ -224,14 +252,19 @@ parse_command_info() {
   if ! check_param_count_v2 "command string" 1 $#; then
     return 1
   fi
+  local response command_info
+
   if [[ "$1" == *"curl "* ]]; then
-    if ! command_info=$(parse_curl_rest_command "$1" 2>&1); then
-      echo "error parsing rest command: $command_info"
+    if ! response=$(parse_curl_rest_command "$1" 2>&1); then
+      echo "error parsing rest command: $response"
       return 1
     fi
+    command_info="$response"
   else
     command_info="OTHER"
   fi
+  echo "$command_info"
+  return 0
 }
 
 record_command_v2() {
@@ -239,18 +272,24 @@ record_command_v2() {
     log 5 "no coverage log set"
     return 0
   fi
+  local response command_info
+
   if ! check_param_count_v2 "command string" 1 $#; then
     return 1
   fi
-  if ! parse_command_info "$1"; then
-    log 2 "error parsing command info"
+  if ! response=$(parse_command_info "$1" 2>&1); then
+    log 2 "error parsing command info: $response"
     return 1
   fi
+  command_info="$response"
+
   if [ "$command_info" == "OTHER" ]; then
     return 0
   fi
+  #if ! with_coverage_lock write_to_coverage_log "$command_info"; then
   if ! write_to_coverage_log "$command_info"; then
     log 2 "error writing to coverage log"
     return 1
   fi
+  return 0
 }

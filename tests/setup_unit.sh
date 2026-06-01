@@ -24,6 +24,6 @@ setup() {
 }
 
 teardown() {
-  remove_test_log_file_if_desired
+  teardown_logs
   log_cleanup
 }

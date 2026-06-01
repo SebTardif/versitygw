@@ -15,23 +15,24 @@
 # under the License.
 
 start_versity_process() {
-  if ! check_param_count "start_versity_process" "versity app index" 1 $#; then
+  if ! check_param_count_gt "versity app index, command array" 2 $#; then
     exit 1
   fi
-  build_run_and_log_command
-  # shellcheck disable=SC2181
-  if [[ $? -ne 0 ]]; then
-    sleep 1
-    if [ -n "$VERSITY_LOG_FILE" ]; then
-      log 1 "error running versitygw command: $(cat "$VERSITY_LOG_FILE")"
-      return 1
-    fi
+  local response response_lines process_id process_log_file
+
+  if ! response=$(build_run_and_log_command "$1" "${@:2}" 2>&1); then
+    log 2 "error building, logging, and/or running 'versitygw' executable: $response"
     return 1
   fi
-  eval versitygw_pid_"$1"=$!
-  if [ -n "$VERSITY_LOG_FILE" ]; then
-    process_info="Versity process $1, PID $!"
-    echo "$process_info" >> "$VERSITY_LOG_FILE"
+  mapfile -t response_lines <<< "$response"
+  process_id="${response_lines[0]}"
+  process_log_file="${response_lines[1]}"
+  log 5 "process ID: $process_id, process log file: $process_log_file"
+
+  eval versitygw_pid_"$1"="$process_id"
+  if [ "$process_log_file" != "" ]; then
+    process_info="Versity process $1, PID $process_id"
+    echo "$process_info" >> "$process_log_file"
   fi
   log 4 "$process_info"
   local pid
@@ -40,27 +41,44 @@ start_versity_process() {
 
   if ! check_result=$(kill -0 "$pid" 2>&1); then
     log 1 "versitygw failed to start: $check_result"
-    if [ -n "$VERSITY_LOG_FILE" ]; then
-      log 1 "log data: $(cat "$VERSITY_LOG_FILE")"
+    if [ "$process_log_file" != "" ]; then
+      log 1 "log data: $(cat "$process_log_file")"
     fi
     return 1
   fi
   export versitygw_pid_"$1"
+  return 0
 }
 
 build_run_and_log_command() {
-  IFS=' ' read -r -a full_command <<< "${base_command[@]}"
+  if ! check_param_count_gt "versitygw process number (1 or 2), command array" 2 $#; then
+    return 1
+  fi
+  local response full_command versitygw_log_file_name=""
+
+  IFS=' ' read -r -a full_command <<< "${@:2}"
   log 5 "versity command: ${full_command[*]}"
   if [ -n "$COMMAND_LOG" ]; then
-    mask_args "${full_command[*]}"
+    if ! response=$(mask_args "${full_command[*]}" 2>&1); then
+      log 2 "error masking versitygw command"
+      return 1
+    fi
     # shellcheck disable=SC2154
-    echo "${masked_args[@]}" >> "$COMMAND_LOG"
+    echo "$response" >> "$COMMAND_LOG"
   fi
   if [ -n "$VERSITY_LOG_FILE" ]; then
-    "${full_command[@]}" >> "$VERSITY_LOG_FILE" 2>&1 &
+    versitygw_log_file_name="$VERSITY_LOG_FILE.$test_id".$1
+    "${full_command[@]}" >> "$versitygw_log_file_name" 2>&1 &
+    export versitygw_log_file_name
   else
-    "${full_command[@]}" 2>&1 &
+    "${full_command[@]}" >/dev/null 2>&1 &
   fi
+
+  sleep 1
+
+  echo "$!"
+  echo "$versitygw_log_file_name"
+  return 0
 }
 
 run_versity_app_posix() {
@@ -84,9 +102,11 @@ run_versity_app_posix() {
     base_command+=(--versioning-dir "$VERSIONING_DIR")
   fi
   base_command+=("$LOCAL_FOLDER")
-  export base_command
 
-  start_versity_process "$3"
+  if ! start_versity_process "$3" "${base_command[@]}"; then
+    log 1 "error starting versity process"
+    return 1
+  fi
   return 0
 }
 
@@ -102,9 +122,11 @@ run_versity_app_scoutfs() {
     base_command+=(--port ":$PORT")
   fi
   base_command+=(scoutfs "$LOCAL_FOLDER")
-  export base_command
 
-  start_versity_process "$3"
+  if ! start_versity_process "$3" "${base_command[@]}"; then
+    log 1 "error starting versity process"
+    return 1
+  fi
   return 0
 }
 
@@ -122,20 +144,30 @@ run_versity_app_s3() {
     base_command+=(--port ":7071")
   fi
   base_command+=(s3 --access="$AWS_ACCESS_KEY_ID_TWO" --secret="$AWS_SECRET_ACCESS_KEY_TWO" --region="$AWS_REGION" --endpoint=https://s3.amazonaws.com)
-  export base_command
 
-  start_versity_process "$1"
+  if ! start_versity_process "$1" "${base_command[@]}"; then
+    log 2 "error starting versity process"
+    return 1
+  fi
   return 0
 }
 
 run_versity_app() {
   if [[ $BACKEND == 'posix' ]]; then
-    run_versity_app_posix "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "1"
+    if ! run_versity_app_posix "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "1"; then
+      return 1
+    fi
   elif [[ $BACKEND == 'scoutfs' ]]; then
-    run_versity_app_scoutfs "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "1"
+    if ! run_versity_app_scoutfs "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "1"; then
+      return 1
+    fi
   elif [[ $BACKEND == 's3' ]]; then
-    run_versity_app_posix "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "1"
-    run_versity_app_s3 "2"
+    if ! run_versity_app_posix "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "1"; then
+      return 1
+    fi
+    if ! run_versity_app_s3 "2"; then
+      return 1
+    fi
   else
     log 1 "unrecognized backend type $BACKEND"
     return 1
@@ -151,9 +183,10 @@ run_versity_app() {
     teardown
     return 1
   fi
+  return 0
 }
 
-stop_single_process() {
+stop_versity_process() {
   if ! check_param_count "stop_single_process" "versitygw PID" 1 $#; then
     return 1
   fi
@@ -161,27 +194,31 @@ stop_single_process() {
   # shellcheck disable=SC2086
   if ps_result=$(ps -p $1 2>&1) > /dev/null; then
     kill "$1"
-    wait "$1" || true
+    wait "$1" 2>/dev/null || true
   else
     log 3 "error stopping versity app: $ps_result"
   fi
 }
 
-stop_versity() {
-  if [ "$RUN_VERSITYGW" == "false" ]; then
-    return
-  fi
-  if [[ -z "$versitygw_pid_1" ]]; then
-    return
-  fi
-  # shellcheck disable=SC2154
-  if ! stop_single_process "$versitygw_pid_1"; then
-    log 2 "error stopping versity process"
-  fi
-  if [[ $BACKEND == 's3' ]] && [[ -n "$versitygw_pid_2" ]]; then
-    # shellcheck disable=SC2154
-    if ! stop_single_process "$versitygw_pid_2"; then
-      log 2 "error stopping versity process two"
+check_versity_process_status() {
+  local status_one="" status_two=""
+
+  status_one="none"
+  status_two="none"
+  if [ "$RUN_VERSITYGW" == "true" ]; then
+    if [[ -n "$versitygw_pid_1" ]] && kill -0 "$versitygw_pid_1" >/dev/null; then
+      status_one="running"
+    else
+      status_one="failed"
+    fi
+    if [ "$BACKEND" == "s3" ]; then
+      if [ -n "$versitygw_pid_2" ] && kill -0 "$versitygw_pid_2" >/dev/null; then
+        status_two="running"
+      else
+        status_two="failed"
+      fi
     fi
   fi
+  echo "$status_one $status_two"
+  return 0
 }
