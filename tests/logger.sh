@@ -117,7 +117,7 @@ mask_args() {
 }
 
 mask_arg_array() {
-  if [ $# -le 0 ]; then
+  if [ $# -eq 0 ]; then
     echo "'mask_arg_array' requires data to be logged"
     return 1
   fi

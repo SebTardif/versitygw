@@ -42,12 +42,16 @@ write_openssl_command_to_command_log() {
   fi
 
   while IFS=$' ' read -r -a line_words; do
-    if ! response=$(mask_arg_array "${line_words[@]}" 2>&1); then
+    if [ "${#line_words[@]}" -eq 0 ]; then
+      masked_words=""
+    elif ! response=$(mask_arg_array "${line_words[@]}" 2>&1); then
       echo "error masking args: $response"
       return 1
+    else
+      masked_words="$response"
     fi
     # shellcheck disable=SC2154
-    echo "$response" >> "$COMMAND_LOG"
+    echo "$masked_words" >> "$COMMAND_LOG"
   done <<< "$log_data"
   return 0
 }
