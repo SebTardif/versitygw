@@ -33,7 +33,7 @@ base_setup() {
 
 setup_test_log_file() {
   if [ -n "$TEST_LOG_FILE" ]; then
-    if ! error=$(touch "$TEST_LOG_FILE.$test_id" 2>&1); then
+    if ! error=$(touch "$TEST_LOG_FILE.$TEST_ID" 2>&1); then
       log 2 "error creating log file: $error"
       exit 1
     fi
@@ -334,8 +334,8 @@ init_command_log() {
 }
 
 log_cleanup() {
-  if [ -e "$TEST_LOG_FILE.$test_id" ]; then
-    if ! error=$(cat "$TEST_LOG_FILE.$test_id" >> "$TEST_LOG_FILE" 2>&1); then
+  if [ -e "$TEST_LOG_FILE.$TEST_ID" ]; then
+    if ! error=$(cat "$TEST_LOG_FILE.$TEST_ID" >> "$TEST_LOG_FILE" 2>&1); then
       log 3 "error appending temp log to main log: $error"
     fi
     if ! delete_temp_log_if_exists; then
@@ -345,8 +345,8 @@ log_cleanup() {
 }
 
 delete_temp_log_if_exists() {
-  if [ -e "$TEST_LOG_FILE.$test_id" ]; then
-    if ! error=$(rm "$TEST_LOG_FILE.$test_id" 2>&1); then
+  if [ -e "$TEST_LOG_FILE.$TEST_ID" ]; then
+    if ! error=$(rm "$TEST_LOG_FILE.$TEST_ID" 2>&1); then
       log 2 "error deleting temp log: $error"
       return 1
     fi

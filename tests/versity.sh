@@ -29,24 +29,16 @@ start_versity_process() {
   process_log_file="${response_lines[1]}"
   log 5 "process ID: $process_id, process log file: $process_log_file"
 
-  eval versitygw_pid_"$1"="$process_id"
-  if [ "$process_log_file" != "" ]; then
-    process_info="Versity process $1, PID $process_id"
-    echo "$process_info" >> "$process_log_file"
-  fi
-  log 4 "$process_info"
-  local pid
-  eval pid=\$versitygw_pid_"$1"
-  sleep 1
+  eval VERSITYGW_PID_"$1"="$process_id"
 
-  if ! check_result=$(kill -0 "$pid" 2>&1); then
+  if ! check_result=$(kill -0 "$process_id" 2>&1); then
     log 1 "versitygw failed to start: $check_result"
     if [ "$process_log_file" != "" ]; then
-      log 1 "log data: $(cat "$process_log_file")"
+      log 1 "log data: '$(cat "$process_log_file")'"
     fi
     return 1
   fi
-  export versitygw_pid_"$1"
+  export VERSITYGW_PID_"$1"
   return 0
 }
 
@@ -67,14 +59,13 @@ build_run_and_log_command() {
     echo "$response" >> "$COMMAND_LOG"
   fi
   if [ -n "$VERSITY_LOG_FILE" ]; then
-    versitygw_log_file_name="$VERSITY_LOG_FILE.$test_id".$1
+    versitygw_log_file_name="$VERSITY_LOG_FILE.$TEST_ID".$1
     "${full_command[@]}" >> "$versitygw_log_file_name" 2>&1 &
-    export versitygw_log_file_name
   else
     "${full_command[@]}" >/dev/null 2>&1 &
   fi
 
-  sleep 1
+  sleep 2
 
   echo "$!"
   echo "$versitygw_log_file_name"
@@ -206,13 +197,13 @@ check_versity_process_status() {
   status_one="none"
   status_two="none"
   if [ "$RUN_VERSITYGW" == "true" ]; then
-    if [[ -n "$versitygw_pid_1" ]] && kill -0 "$versitygw_pid_1" >/dev/null; then
+    if [[ -n "$VERSITYGW_PID_1" ]] && kill -0 "$VERSITYGW_PID_1" >/dev/null; then
       status_one="running"
     else
       status_one="failed"
     fi
     if [ "$BACKEND" == "s3" ]; then
-      if [ -n "$versitygw_pid_2" ] && kill -0 "$versitygw_pid_2" >/dev/null; then
+      if [ -n "$VERSITYGW_PID_2" ] && kill -0 "$VERSITYGW_PID_2" >/dev/null; then
         status_two="running"
       else
         status_two="failed"

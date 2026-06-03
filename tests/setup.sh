@@ -64,8 +64,8 @@ static_user_versitygw_setup() {
 
 # bats setup function
 setup() {
-  test_id=$(date +"%Y%m%d-%H%M%S").$(basename "$BATS_TEST_FILENAME").$BATS_TEST_NAME
-  export test_id
+  TEST_ID=$(date +"%Y%m%d-%H%M%S").$(basename "$BATS_TEST_FILENAME").$BATS_TEST_NAME
+  export TEST_ID
 
   base_setup
 
@@ -110,19 +110,19 @@ teardown_logs() {
       cat "$COMMAND_LOG"
       echo "**********************************************************************************"
     fi
-    if [[ -e "$TEST_LOG_FILE.$test_id" ]]; then
+    if [[ -e "$TEST_LOG_FILE.$TEST_ID" ]]; then
       echo "********************************** TEST LOG **************************************"
-      cat "$TEST_LOG_FILE.$test_id"
+      cat "$TEST_LOG_FILE.$TEST_ID"
       echo "**********************************************************************************"
     fi
-    if [ -e "$VERSITY_LOG_FILE.$test_id.1" ]; then
+    if [ -e "$VERSITY_LOG_FILE.$TEST_ID.1" ]; then
       echo "****************************** VERSITYGW LOG *************************************"
-      cat "$VERSITY_LOG_FILE.$test_id.1"
+      cat "$VERSITY_LOG_FILE.$TEST_ID.1"
       echo "**********************************************************************************"
     fi
-    if [ -e "$VERSITY_LOG_FILE.$test_id.2" ]; then
+    if [ -e "$VERSITY_LOG_FILE.$TEST_ID.2" ]; then
       echo "****************************** VERSITYGW SECOND LOG ******************************"
-      cat "$VERSITY_LOG_FILE.$test_id.2"
+      cat "$VERSITY_LOG_FILE.$TEST_ID.2"
       echo "**********************************************************************************"
     fi
   fi
@@ -156,10 +156,10 @@ teardown() {
     bucket_and_user_cleanup
   fi
   if [ "$proc_status_one" == "running" ]; then
-    stop_versity_process "$versitygw_pid_1"
+    stop_versity_process "$VERSITYGW_PID_1"
   fi
   if [ "$proc_status_two" == "running" ]; then
-    stop_versity_process "$versitygw_pid_2"
+    stop_versity_process "$VERSITYGW_PID_2"
   fi
   remove_test_file_folder_if_desired
   teardown_logs
