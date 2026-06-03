@@ -156,7 +156,7 @@ jobs:
           sudo chmod 600 /home/tester/test-files/.env
 
       - name: Build and run
-        env:
+        #env:
           #IAM_TYPE: ${{ matrix.IAM_TYPE }}
           #RUN_SET: ${{ matrix.RUN_SET }}
           #AWS_PROFILE: versity
