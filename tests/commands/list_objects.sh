@@ -81,8 +81,6 @@ list_objects_s3api() {
     keys=$(echo "$contents" | jq -r '.Key')
     printf '%s\n' "$keys"
   fi
-  log 5 "object array: ${object_array[*]}"
-  echo "${object_array[*]}"
   return 0
 }
 

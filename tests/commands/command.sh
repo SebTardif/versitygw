@@ -36,15 +36,11 @@ send_command() {
       echo "$masked_args" >> "$COMMAND_LOG"
     fi
     if [ -n "$COVERAGE_LOG" ]; then
-      log 5 "before record"
       record_command_v2 "$masked_args"
-      log 5 "after record"
     fi
   fi
   local command_result=0
-  log 5 "before curl"
   "$@" || command_result=$?
-  log 5 "after curl"
   if [ "$command_result" -ne 0 ]; then
     if [ "$1" == "curl" ]; then
       echo ", curl response code: $command_result"

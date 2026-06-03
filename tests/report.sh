@@ -190,41 +190,15 @@ get_openssl_method_route_queries() {
   return 0
 }
 
-with_coverage_lock() {
-  local lock_dir="${COVERAGE_LOG}.lock"
-  local waited=0
-  log 6 "with_coverage_lock"
-
-  while ! mkdir "$lock_dir" 2>/dev/null; do
-    sleep 0.05
-    waited=$((waited + 1))
-    if [ "$waited" -gt 200 ]; then
-      log 2 "timed out waiting for coverage log lock"
-      return 1
-    fi
-  done
-
-  # always release
-  trap 'rmdir "$lock_dir" 2>/dev/null' RETURN
-
-  "$@"
-}
-
 write_to_coverage_log() {
   if ! check_param_count_v2 "string" 1 $#; then
     return 1
   fi
   local response
 
-  log 5 "coverage log: $COVERAGE_LOG"
-  log 5 "begin write"
   echo "$1" >> "$COVERAGE_LOG"
-  log 5 "after echo"
   sort "$COVERAGE_LOG" | uniq > "${COVERAGE_LOG}.tmp"
-  log 5 "after sort"
-  log 5 "after removal"
-  #mv "${COVERAGE_LOG}.tmp" "$COVERAGE_LOG"
-  log 5 "end write"
+  mv "${COVERAGE_LOG}.tmp" "$COVERAGE_LOG"
 }
 
 record_openssl_command() {
@@ -286,7 +260,6 @@ record_command_v2() {
   if [ "$command_info" == "OTHER" ]; then
     return 0
   fi
-  #if ! with_coverage_lock write_to_coverage_log "$command_info"; then
   if ! write_to_coverage_log "$command_info"; then
     log 2 "error writing to coverage log"
     return 1
