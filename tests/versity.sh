@@ -18,7 +18,7 @@ start_versity_process() {
   if ! check_param_count_gt "versity app index, command array" 2 $#; then
     exit 1
   fi
-  local response response_lines process_id process_log_file
+  local response response_lines process_id
 
   if ! response=$(build_run_and_log_command "$1" "${@:2}" 2>&1); then
     log 2 "error building, logging, and/or running 'versitygw' executable: $response"
@@ -26,19 +26,10 @@ start_versity_process() {
   fi
   mapfile -t response_lines <<< "$response"
   process_id="${response_lines[0]}"
-  process_log_file="${response_lines[1]}"
-  log 5 "process ID: $process_id, process log file: $process_log_file"
 
-  eval VERSITYGW_PID_"$1"="$process_id"
-
-  if ! check_result=$(kill -0 "$process_id" 2>&1); then
-    log 1 "versitygw failed to start: $check_result"
-    if [ "$process_log_file" != "" ]; then
-      log 1 "log data: '$(cat "$process_log_file")'"
-    fi
-    return 1
-  fi
+  printf -v "VERSITYGW_PID_$1" '%s' "$process_id"
   export VERSITYGW_PID_"$1"
+
   return 0
 }
 
@@ -46,7 +37,7 @@ build_run_and_log_command() {
   if ! check_param_count_gt "versitygw process number (1 or 2), command array" 2 $#; then
     return 1
   fi
-  local response full_command versitygw_log_file_name=""
+  local response full_command versitygw_log_file_name="" pid check_result
 
   IFS=' ' read -r -a full_command <<< "${@:2}"
   log 5 "versity command: ${full_command[*]}"
@@ -65,11 +56,33 @@ build_run_and_log_command() {
     "${full_command[@]}" >/dev/null 2>&1 &
   fi
 
-  sleep 3
+  pid="$!"
+  if ! verify_command_started "$pid" "$versitygw_log_file_name"; then
+    return 1
+  fi
 
-  echo "$!"
-  echo "$versitygw_log_file_name"
+  echo "$pid"
   return 0
+}
+
+verify_command_started() {
+  if ! check_param_count_ge_le "pid, log file (if any)" 1 2 $#; then
+    return 1
+  fi
+  local check_result
+
+  for ((check_num=1; check_num<=10; check_num++)); do
+    sleep 1
+    if check_result=$(kill -0 "$1" 2>&1); then
+      return 0
+    fi
+  done
+
+  log 1 "versitygw failed to start: $check_result"
+  if [ "$2" != "" ]; then
+    log 1 "log data: '$(cat "$2")'"
+  fi
+  return 1
 }
 
 run_versity_app_posix() {
