@@ -29,8 +29,6 @@ start_versity_process() {
   process_log_file="${response_lines[1]}"
   log 5 "process ID: $process_id, process log file: $process_log_file"
 
-  sleep 1
-
   eval VERSITYGW_PID_"$1"="$process_id"
 
   if ! check_result=$(kill -0 "$process_id" 2>&1); then
@@ -67,7 +65,7 @@ build_run_and_log_command() {
     "${full_command[@]}" >/dev/null 2>&1 &
   fi
 
-  sleep 1
+  sleep 3
 
   echo "$!"
   echo "$versitygw_log_file_name"
