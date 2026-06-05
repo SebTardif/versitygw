@@ -315,7 +315,7 @@ check_user_vars() {
 }
 
 delete_command_log() {
-  if [ -e "$COMMAND_LOG" ]; then
+  if [ -f "$COMMAND_LOG" ]; then
     if ! error=$(rm "$COMMAND_LOG"); then
       log 2 "error removing command log: $error"
       return 1
@@ -334,7 +334,7 @@ init_command_log() {
 }
 
 main_log_cleanup() {
-  if [ -e "$TEST_LOG_FILE.$TEST_ID" ]; then
+  if [ -f "$TEST_LOG_FILE.$TEST_ID" ]; then
     if ! error=$(cat "$TEST_LOG_FILE.$TEST_ID" >> "$TEST_LOG_FILE" 2>&1); then
       log 2 "error appending temp log to main log: $error"
     fi
@@ -352,19 +352,19 @@ teardown_logs() {
   if [[ $LOG_LEVEL -ge 4 ]] || [[ -n "$TIME_LOG" ]]; then
     teardown_time_log
   fi
-  if [[ -e "$TEST_LOG_FILE.$TEST_ID" ]]; then
+  if [[ -f "$TEST_LOG_FILE.$TEST_ID" ]]; then
     echo "********************************** END TEST LOG **********************************" >> "$TEST_LOG_FILE.$TEST_ID"
   fi
-  if [[ -e "$COMMAND_LOG" ]]; then
+  if [[ -f "$COMMAND_LOG" ]]; then
     teardown_command_log
   fi
-  if [ -e "$VERSITY_LOG_FILE.$TEST_ID.1" ]; then
+  if [ -f "$VERSITY_LOG_FILE.$TEST_ID.1" ]; then
     teardown_versity_log 1
   fi
-  if [ -e "$VERSITY_LOG_FILE.$TEST_ID.2" ]; then
+  if [ -f "$VERSITY_LOG_FILE.$TEST_ID.2" ]; then
     teardown_versity_log 2
   fi
-  if [ -e "$TEST_LOG_FILE.$TEST_ID" ] && [ "$BATS_TEST_COMPLETED" -ne 1 ]; then
+  if [ -f "$TEST_LOG_FILE.$TEST_ID" ] && [ "$BATS_TEST_COMPLETED" -ne 1 ]; then
     cat "$TEST_LOG_FILE.$TEST_ID"
   fi
   main_log_cleanup
@@ -385,7 +385,7 @@ teardown_time_log() {
 
 teardown_command_log() {
   echo "**********************************************************************************" >> "$COMMAND_LOG"
-  if [ -e "$TEST_LOG_FILE"."$TEST_ID" ]; then
+  if [ -f "$TEST_LOG_FILE"."$TEST_ID" ]; then
     cat "$COMMAND_LOG" >> "$TEST_LOG_FILE"."$TEST_ID"
   elif [ "$BATS_TEST_COMPLETED" -ne 1 ]; then
     cat "$COMMAND_LOG"
@@ -402,7 +402,7 @@ teardown_versity_log() {
     return 1
   fi
   echo "**********************************************************************************" >> "$VERSITY_LOG_FILE.$TEST_ID.$1"
-  if [ -e "$TEST_LOG_FILE"."$TEST_ID" ]; then
+  if [ -f "$TEST_LOG_FILE"."$TEST_ID" ]; then
     cat "$VERSITY_LOG_FILE.$TEST_ID.$1" >> "$TEST_LOG_FILE.$TEST_ID"
   elif [ "$BATS_TEST_COMPLETED" -ne 1 ]; then
     cat "$VERSITY_LOG_FILE.$TEST_ID.$1"
