@@ -33,15 +33,15 @@ base_setup() {
 
 setup_test_log_file() {
   if [ -n "$TEST_LOG_FILE" ]; then
-    if ! error=$(touch "$TEST_LOG_FILE.tmp" 2>&1); then
-      log 2 "error creating log file: $error"
+    if ! error=$(touch "$TEST_LOG_FILE.$TEST_ID" 2>&1); then
+      echo "error creating test log file: $error" >/dev/stderr
       exit 1
     fi
     export TEST_LOG_FILE
   fi
 }
 
-remove_test_log_file_if_desired() {
+remove_test_file_folder_if_desired() {
   if [ "$REMOVE_TEST_FILE_FOLDER" == "true" ]; then
     log 6 "removing test file folder"
     if ! error=$(rm -rf "${TEST_FILE_FOLDER:?}" 2>&1); then
@@ -77,7 +77,7 @@ source_config_file() {
     if [ -r tests/.env ]; then
       source tests/.env
     else
-      log 3 "Warning: no .env file found in tests folder"
+      echo "Warning: no .env file found in tests folder" > /dev/stderr
     fi
   else
     # shellcheck source=./tests/.env.default
@@ -203,22 +203,6 @@ check_universal_vars() {
   export TEST_FILE_FOLDER
 }
 
-delete_command_log() {
-  if [ -e "$COMMAND_LOG" ]; then
-    if ! error=$(rm "$COMMAND_LOG"); then
-      log 2 "error removing command log: $error"
-      return 1
-    fi
-  fi
-}
-
-init_command_log() {
-  if ! delete_command_log; then
-    exit 1
-  fi
-  echo "******** $(date +"%Y-%m-%d %H:%M:%S") $BATS_TEST_NAME COMMANDS ********" >> "$COMMAND_LOG"
-}
-
 check_versity_vars() {
   if [ -z "$LOCAL_FOLDER" ]; then
     log 1 "LOCAL_FOLDER missing"
@@ -258,7 +242,7 @@ check_versity_vars() {
     export AWS_ACCESS_KEY_ID_TWO AWS_SECRET_ACCESS_KEY_TWO
   fi
 
-  if [[ -r $GOCOVERDIR ]]; then
+  if [[ -n $GOCOVERDIR ]]; then
     export GOCOVERDIR=$GOCOVERDIR
   fi
 
@@ -330,23 +314,101 @@ check_user_vars() {
   exit 1
 }
 
-log_cleanup() {
-  if [ -e "$TEST_LOG_FILE.tmp" ]; then
-    if ! error=$(cat "$TEST_LOG_FILE.tmp" >> "$TEST_LOG_FILE" 2>&1); then
-      log 3 "error appending temp log to main log: $error"
-    fi
-    if ! delete_temp_log_if_exists; then
-      log 3 "error deleting temp log"
+delete_command_log() {
+  if [ -f "$COMMAND_LOG" ]; then
+    if ! error=$(rm "$COMMAND_LOG"); then
+      log 2 "error removing command log: $error"
+      return 1
     fi
   fi
 }
 
-delete_temp_log_if_exists() {
-  if [ -e "$TEST_LOG_FILE.tmp" ]; then
-    if ! error=$(rm "$TEST_LOG_FILE.tmp" 2>&1); then
+init_command_log() {
+  if ! delete_command_log; then
+    exit 1
+  fi
+  if ! echo "******** $(date +"%Y-%m-%d %H:%M:%S") $BATS_TEST_NAME COMMANDS ********" >> "$COMMAND_LOG"; then
+    echo "fatal error:  unable to write to file '$COMMAND_LOG'"
+    exit 1
+  fi
+}
+
+main_log_cleanup() {
+  if [ -f "$TEST_LOG_FILE.$TEST_ID" ]; then
+    if ! error=$(cat "$TEST_LOG_FILE.$TEST_ID" >> "$TEST_LOG_FILE" 2>&1); then
+      log 2 "error appending temp log to main log: $error"
+    fi
+    if ! error=$(rm "$TEST_LOG_FILE.$TEST_ID" 2>&1); then
       log 2 "error deleting temp log: $error"
       return 1
     fi
+  fi
+  return 0
+}
+
+teardown_logs() {
+  local response
+
+  if [[ $LOG_LEVEL -ge 4 ]] || [[ -n "$TIME_LOG" ]]; then
+    teardown_time_log
+  fi
+  if [[ -f "$TEST_LOG_FILE.$TEST_ID" ]]; then
+    echo "********************************** END TEST LOG **********************************" >> "$TEST_LOG_FILE.$TEST_ID"
+  fi
+  if [[ -f "$COMMAND_LOG" ]]; then
+    teardown_command_log
+  fi
+  if [ -f "$VERSITY_LOG_FILE.$TEST_ID.1" ]; then
+    teardown_versity_log 1
+  fi
+  if [ -f "$VERSITY_LOG_FILE.$TEST_ID.2" ]; then
+    teardown_versity_log 2
+  fi
+  if [ -f "$TEST_LOG_FILE.$TEST_ID" ] && [ "$BATS_TEST_COMPLETED" != "1" ]; then
+    cat "$TEST_LOG_FILE.$TEST_ID"
+  fi
+  main_log_cleanup
+}
+
+teardown_time_log() {
+  end_time=$(date +%s)
+  total_time=$((end_time - start_time))
+  log 4 "Total test time: $total_time"
+  if [[ -n "$TIME_LOG" ]]; then
+    if ! echo "$BATS_TEST_NAME: ${total_time}s" >> "$TIME_LOG"; then
+      log 3 "unable to write to '$TIME_LOG', check permissions"
+      return 1
+    fi
+  fi
+  return 0
+}
+
+teardown_command_log() {
+  echo "**********************************************************************************" >> "$COMMAND_LOG"
+  if [ -f "$TEST_LOG_FILE"."$TEST_ID" ]; then
+    cat "$COMMAND_LOG" >> "$TEST_LOG_FILE"."$TEST_ID"
+  elif [ "$BATS_TEST_COMPLETED" != "1" ]; then
+    cat "$COMMAND_LOG"
+  fi
+  if ! delete_command_log; then
+    log 2 "error deleting command log"
+    return 1
+  fi
+  return 0
+}
+
+teardown_versity_log() {
+  if ! check_param_count_v2 "versitygw process ID" 1 $#; then
+    return 1
+  fi
+  echo "**********************************************************************************" >> "$VERSITY_LOG_FILE.$TEST_ID.$1"
+  if [ -f "$TEST_LOG_FILE"."$TEST_ID" ]; then
+    cat "$VERSITY_LOG_FILE.$TEST_ID.$1" >> "$TEST_LOG_FILE.$TEST_ID"
+  elif [ "$BATS_TEST_COMPLETED" != "1" ]; then
+    cat "$VERSITY_LOG_FILE.$TEST_ID.$1"
+  fi
+  if ! response=$(rm "$VERSITY_LOG_FILE.$TEST_ID.$1" 2>&1); then
+    log 3 "error deleting log file '$VERSITY_LOG_FILE.$TEST_ID.$1': $response"
   fi
   return 0
 }
