@@ -25,5 +25,4 @@ setup() {
 
 teardown() {
   teardown_logs
-  log_cleanup
 }

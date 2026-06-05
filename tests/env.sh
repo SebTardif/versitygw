@@ -345,3 +345,70 @@ main_log_cleanup() {
   fi
   return 0
 }
+
+teardown_logs() {
+  local response
+
+  if [[ $LOG_LEVEL -ge 4 ]] || [[ -n "$TIME_LOG" ]]; then
+    teardown_time_log
+  fi
+  if [[ -e "$TEST_LOG_FILE.$TEST_ID" ]]; then
+    echo "********************************** END TEST LOG **********************************" >> "$TEST_LOG_FILE.$TEST_ID"
+  fi
+  if [[ -e "$COMMAND_LOG" ]]; then
+    teardown_command_log
+  fi
+  if [ -e "$VERSITY_LOG_FILE.$TEST_ID.1" ]; then
+    teardown_versity_log 1
+  fi
+  if [ -e "$VERSITY_LOG_FILE.$TEST_ID.2" ]; then
+    teardown_versity_log 2
+  fi
+  if [ -e "$TEST_LOG_FILE.$TEST_ID" ] && [ "$BATS_TEST_COMPLETED" -ne 1 ]; then
+    cat "$TEST_LOG_FILE.$TEST_ID"
+  fi
+  main_log_cleanup
+}
+
+teardown_time_log() {
+  end_time=$(date +%s)
+  total_time=$((end_time - start_time))
+  log 4 "Total test time: $total_time"
+  if [[ -n "$TIME_LOG" ]]; then
+    if ! echo "$BATS_TEST_NAME: ${total_time}s" >> "$TIME_LOG"; then
+      log 3 "unable to write to '$TIME_LOG', check permissions"
+      return 1
+    fi
+  fi
+  return 0
+}
+
+teardown_command_log() {
+  echo "**********************************************************************************" >> "$COMMAND_LOG"
+  if [ -e "$TEST_LOG_FILE"."$TEST_ID" ]; then
+    cat "$COMMAND_LOG" >> "$TEST_LOG_FILE"."$TEST_ID"
+  elif [ "$BATS_TEST_COMPLETED" -ne 1 ]; then
+    cat "$COMMAND_LOG"
+  fi
+  if ! delete_command_log; then
+    log 2 "error deleting command log"
+    return 1
+  fi
+  return 0
+}
+
+teardown_versity_log() {
+  if ! check_param_count "versitygw process ID" 1 $#; then
+    return 1
+  fi
+  echo "**********************************************************************************" >> "$VERSITY_LOG_FILE.$TEST_ID.$1"
+  if [ -e "$TEST_LOG_FILE"."$TEST_ID" ]; then
+    cat "$VERSITY_LOG_FILE.$TEST_ID.$1" >> "$TEST_LOG_FILE.$TEST_ID"
+  elif [ "$BATS_TEST_COMPLETED" -ne 1 ]; then
+    cat "$VERSITY_LOG_FILE.$TEST_ID.$1"
+  fi
+  if ! response=$(rm "$VERSITY_LOG_FILE.$TEST_ID.$1" 2>&1); then
+    log 3 "error deleting log file '$VERSITY_LOG_FILE.$TEST_ID.$1': $response"
+  fi
+  return 0
+}
