@@ -34,7 +34,7 @@ base_setup() {
 setup_test_log_file() {
   if [ -n "$TEST_LOG_FILE" ]; then
     if ! error=$(touch "$TEST_LOG_FILE.$TEST_ID" 2>&1); then
-      log 2 "error creating log file: $error"
+      echo "error creating test log file: $error" >/dev/stderr
       exit 1
     fi
     export TEST_LOG_FILE
@@ -77,7 +77,7 @@ source_config_file() {
     if [ -r tests/.env ]; then
       source tests/.env
     else
-      log 3 "Warning: no .env file found in tests folder"
+      echo "Warning: no .env file found in tests folder" > /dev/stderr
     fi
   else
     # shellcheck source=./tests/.env.default
@@ -333,19 +333,11 @@ init_command_log() {
   fi
 }
 
-log_cleanup() {
+main_log_cleanup() {
   if [ -e "$TEST_LOG_FILE.$TEST_ID" ]; then
     if ! error=$(cat "$TEST_LOG_FILE.$TEST_ID" >> "$TEST_LOG_FILE" 2>&1); then
-      log 3 "error appending temp log to main log: $error"
+      log 2 "error appending temp log to main log: $error"
     fi
-    if ! delete_temp_log_if_exists; then
-      log 3 "error deleting temp log"
-    fi
-  fi
-}
-
-delete_temp_log_if_exists() {
-  if [ -e "$TEST_LOG_FILE.$TEST_ID" ]; then
     if ! error=$(rm "$TEST_LOG_FILE.$TEST_ID" 2>&1); then
       log 2 "error deleting temp log: $error"
       return 1

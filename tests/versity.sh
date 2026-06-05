@@ -51,13 +51,14 @@ build_run_and_log_command() {
   fi
   if [ -n "$VERSITY_LOG_FILE" ]; then
     versitygw_log_file_name="$VERSITY_LOG_FILE.$TEST_ID".$1
+    echo "****************************** VERSITYGW $1 LOG ***********************************" >> "$versitygw_log_file_name"
     "${full_command[@]}" >> "$versitygw_log_file_name" 2>&1 &
   else
     "${full_command[@]}" >/dev/null 2>&1 &
   fi
 
   pid="$!"
-  if ! verify_command_started "$pid" "$versitygw_log_file_name"; then
+  if ! verify_process_started "$pid" "$versitygw_log_file_name"; then
     return 1
   fi
 
@@ -65,7 +66,7 @@ build_run_and_log_command() {
   return 0
 }
 
-verify_command_started() {
+verify_process_started() {
   if ! check_param_count_ge_le "pid, log file (if any)" 1 2 $#; then
     return 1
   fi
