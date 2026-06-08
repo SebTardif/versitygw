@@ -14,6 +14,8 @@
 # specific language governing permissions and limitations
 # under the License.
 
+source ./tests/commands/list_buckets.sh
+
 start_versity_process() {
   if ! check_param_count_gt "versity app index, command array" 2 $#; then
     exit 1
@@ -71,7 +73,7 @@ verify_process_started() {
   fi
   local check_result process_running="false"
 
-  for ((check_num=1; check_num<=10; check_num++)); do
+  for ((check_num=1; check_num<=3; check_num++)); do
     sleep 1
     if [ "$process_running" == "false" ] && check_result=$(kill -0 "$1" 2>&1); then
       process_running="true"
