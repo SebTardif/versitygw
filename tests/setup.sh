@@ -69,13 +69,19 @@ setup() {
 
   source_config_file
 
-  setup_test_log_file
+  if ! setup_test_log_file; then
+    log 1 "error creating test log file"
+    return 1
+  fi
 
   if [ -n "$TEST_LOG_FILE" ]; then
     printf "\n%s\n\n" "**** $TEST_ID ****" >> "$TEST_LOG_FILE.$TEST_ID"
   fi
 
-  base_setup
+  if ! base_setup; then
+    log 2 "error checking env vars or running versitygw"
+    return 1
+  fi
 
   if [ "$RUN_USERS" == "true" ] && [ "$DIRECT" != "true" ] && [ "$CREATE_STATIC_USERS_IF_NONEXISTENT" == "true" ]; then
     if ! static_user_versitygw_setup; then
@@ -86,8 +92,8 @@ setup() {
 
   log 4 "Running test $BATS_TEST_NAME"
   if [[ $LOG_LEVEL -ge 5 ]] || [[ -n "$TIME_LOG" ]]; then
-    start_time=$(date +%s)
-    export start_time
+    START_TIME=$(date +%s)
+    export START_TIME
   fi
 
   if [[ $RUN_S3CMD == true ]]; then
@@ -99,12 +105,14 @@ setup() {
     export S3CMD_CONFIG S3CMD_OPTS
   fi
 
-  if [[ $RUN_MC == true ]]; then
-    check_add_mc_alias
+  if [[ $RUN_MC == true ]] && ! check_add_mc_alias; then
+    log 1 "error checking for or adding mc alias"
+    return 1
   fi
 
   export AWS_PROFILE
   log 4 "********** END SETUP **********"
+  return 0
 }
 
 # bats teardown function
@@ -131,7 +139,6 @@ bucket_and_user_cleanup() {
   log 4 "********** BEGIN TEARDOWN **********"
   if [ "$DELETE_BUCKETS_AFTER_TEST" != "false" ] && ! cleanup_buckets; then
     log 3 "error cleaning up buckets after test"
-    return 1
   fi
   if [ "$SKIP_USERS_TESTS" != "true" ]; then
     if [ -n "$USERNAME_ONE" ]; then

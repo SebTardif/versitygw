@@ -185,8 +185,8 @@ log_message() {
     printf "%s\n" "$now $1 $2" >&2
   fi
   if [[ -n "$TEST_LOG_FILE" ]]; then
-    if ! printf "%s\n" "$now ${BASH_SOURCE[$bash_source_ref]}:${BASH_LINENO[$3]} $1 $2" >> "$TEST_LOG_FILE.$TEST_ID"; then
-      echo "unable to write to log file '$TEST_LOG_FILE.$TEST_ID'"
+    if ! printf "%s\n" "$now ${BASH_SOURCE[$bash_source_ref]}:${BASH_LINENO[$3]} $1 $2" >> "${TEST_LOG_FILE}.${TEST_ID}"; then
+      echo "unable to write to log file '${TEST_LOG_FILE}.${TEST_ID}'"
       return 1
     fi
   fi

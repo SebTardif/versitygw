@@ -69,17 +69,20 @@ verify_process_started() {
   if ! check_param_count_ge_le "pid, log file (if any)" 1 2 $#; then
     return 1
   fi
-  local check_result
+  local check_result process_running="false"
 
-  for ((check_num=1; check_num<=10; check_num++)); do
+  for ((check_num=1; check_num<=3; check_num++)); do
     sleep 1
-    if check_result=$(kill -0 "$1" 2>&1); then
+    if [ "$process_running" == "false" ] && check_result=$(kill -0 "$1" 2>&1); then
+      process_running="true"
+    fi
+    if [ "$process_running" == "true" ] && list_buckets_rest >/dev/null; then
       return 0
     fi
   done
 
-  log 1 "versitygw failed to start: $check_result"
-  if [ "$2" != "" ]; then
+  log 1 "versitygw failed to properly initialize: $check_result"
+  if [[ -n "$2" ]]; then
     log 1 "log data: '$(cat "$2")'"
   fi
   return 1
@@ -210,13 +213,13 @@ check_versity_process_status() {
   status_one="none"
   status_two="none"
   if [ "$RUN_VERSITYGW" == "true" ]; then
-    if [[ -n "$VERSITYGW_PID_1" ]] && kill -0 "$VERSITYGW_PID_1" >/dev/null; then
+    if [[ -n "$VERSITYGW_PID_1" ]] && verify_process_started "$VERSITYGW_PID_1" >/dev/null; then
       status_one="running"
     else
       status_one="failed"
     fi
     if [ "$BACKEND" == "s3" ]; then
-      if [ -n "$VERSITYGW_PID_2" ] && kill -0 "$VERSITYGW_PID_2" >/dev/null; then
+      if [ -n "$VERSITYGW_PID_2" ] && verify_process_started "$VERSITYGW_PID_2" >/dev/null; then
         status_two="running"
       else
         status_two="failed"
