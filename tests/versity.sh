@@ -81,7 +81,11 @@ verify_process_started() {
     fi
   done
 
-  log 1 "versitygw failed to properly initialize: $check_result"
+  if [ "$process_running" == "false" ]; then
+    log 1 "versitygw failed to properly initialize: $check_result"
+  else
+    log 1 "process running, but not communicating properly"
+  fi
   if [[ -n "$2" ]]; then
     log 1 "log data: '$(cat "$2")'"
   fi
