@@ -71,7 +71,7 @@ verify_process_started() {
   fi
   local check_result process_running="false"
 
-  for ((check_num=1; check_num<=5; check_num++)); do
+  for ((check_num=1; check_num<=10; check_num++)); do
     sleep 1
     if [ "$process_running" == "false" ] && check_result=$(kill -0 "$1" 2>&1); then
       process_running="true"
