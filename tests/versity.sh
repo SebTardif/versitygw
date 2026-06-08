@@ -76,7 +76,7 @@ verify_process_started() {
     if [ "$process_running" == "false" ] && check_result=$(kill -0 "$1" 2>&1); then
       process_running="true"
     fi
-    if [ "$process_running" == "true" ] && list_buckets_rest >/dev/null; then
+    if [ "$process_running" == "true" ] && list_buckets_rest "" "" >/dev/null; then
       return 0
     fi
   done
